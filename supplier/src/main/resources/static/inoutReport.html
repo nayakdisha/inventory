@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Stock Report</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-6">
+
+    <div class="mb-6 bg-white p-4 rounded-lg shadow grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+        <div>
+            <label class="block text-xs font-bold text-gray-500 uppercase">Filter By Type</label>
+            <select id="typeFilter" onchange="applyFilters(true)" class="w-full border p-2 rounded mt-1 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="ALL">All Transactions</option>
+                <option value="IN">IN (Purchase)</option>
+                <option value="OUT">OUT (Issue)</option>
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-gray-500 uppercase">From Date</label>
+            <input type="date" id="fromDate" onchange="applyFilters(false)" class="w-full border p-2 rounded mt-1 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none">
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-gray-500 uppercase">To Date</label>
+            <input type="date" id="toDate" onchange="applyFilters(false)" class="w-full border p-2 rounded mt-1 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none">
+        </div>
+        <div>
+            <button onclick="exportToExcel()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded shadow-sm transition">
+                Export Excel
+            </button>
+        </div>
+    </div>
+
+    <div class="bg-white p-6 rounded-lg shadow">
+        <h3 class="font-bold mb-4 text-lg">Inventory Movements</h3>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left" id="txnTable">
+                <thead class="bg-gray-50 uppercase text-xs text-gray-500">
+                    <tr>
+                        <th class="p-3">Item</th>
+                        <th class="p-3">Type</th>
+                        <th class="p-3">Qty</th>
+                        <th class="p-3">Source / Destination</th>
+                        <th class="p-3">Date</th>
+                    </tr>
+                </thead>
+                <tbody id="txnHistory"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const BASE_URL = 'http://localhost:8110';
+        let allData = []; 
+
+        async function initReport() {
+            try {
+                const res = await fetch(`${BASE_URL}/iteminouts`);
+                allData = await res.json();
+                renderTable(allData);
+            } catch (err) { console.error("Error loading data:", err); }
+        }
+
+        function renderTable(data) {
+            const tbody = document.getElementById('txnHistory');
+            tbody.innerHTML = "";
+            data.forEach(t => {
+                const entityName = (t.type === 'OUT' || t.type === 'Out') ? (t.department?.name || 'N/A') : (t.supplier?.s_name || 'N/A');
+                const dateStr = t.createdDate ? new Date(t.createdDate).toLocaleDateString() : 'N/A';
+                
+                tbody.innerHTML += `<tr class="border-b hover:bg-gray-50">
+                    <td class="p-3 font-medium">${t.item?.name || 'N/A'}</td>
+                    <td class="p-3"><span class="px-2 py-1 rounded text-xs font-bold ${ (t.type === 'IN' || t.type === 'In') ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">${t.type}</span></td>
+                    <td class="p-3 font-semibold">${t.qty}</td>
+                    <td class="p-3 text-gray-700 font-medium">${entityName}</td>
+                    <td class="p-3 text-gray-500">${dateStr}</td>
+                </tr>`;
+            });
+        }
+
+        // Excel Export Logic
+        function exportToExcel() {
+            const table = document.getElementById("txnTable");
+            let html = table.outerHTML;
+            let url = 'data:application/vnd.ms-excel,' + encodeURIComponent(html);
+            let link = document.createElement("a");
+            link.download = "Stock_Transaction_Report.xls";
+            link.href = url;
+            link.click();
+        }
+
+        function applyFilters(isResetDates) {
+            if (isResetDates) {
+                document.getElementById('fromDate').value = "";
+                document.getElementById('toDate').value = "";
+            }
+
+            const typeVal = document.getElementById('typeFilter').value;
+            const fromDate = document.getElementById('fromDate').value;
+            const toDate = document.getElementById('toDate').value;
+
+            const filtered = allData.filter(t => {
+                const matchesType = (typeVal === 'ALL' || t.type.toUpperCase() === typeVal);
+                
+                if (!t.createdDate) return matchesType;
+                
+                const itemDate = new Date(t.createdDate).toISOString().split('T')[0];
+                const matchesFrom = (!fromDate || itemDate >= fromDate);
+                const matchesTo = (!toDate || itemDate <= toDate);
+                
+                return matchesType && matchesFrom && matchesTo;
+            });
+            
+            renderTable(filtered);
+        }
+
+        initReport();
+    </script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Inventory Pro | Enterprise Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f1f5f9; }
+        .nav-active { background: #1e293b; border-left: 4px solid #3b82f6; color: white !important; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+    
+    <aside class="w-64 bg-slate-900 text-slate-400 flex flex-col shadow-2xl">
+        <div class="p-6 text-xl font-bold text-white border-b border-slate-800 flex items-center">
+            <i class="fas fa-warehouse text-blue-500 mr-2"></i> StockPro
+        </div>
+        
+        <nav class="flex-1 mt-4 overflow-y-auto custom-scrollbar">
+            <button onclick="loadPage('supplier.html', this)" class="nav-link w-full text-left py-4 px-6 hover:bg-slate-800 hover:text-white transition"><i class="fas fa-truck mr-3"></i> Supplier</button>
+            <button onclick="loadPage('category.html', this)" class="nav-link w-full text-left py-4 px-6 hover:bg-slate-800 hover:text-white transition"><i class="fas fa-list mr-3"></i> Category</button>
+            <button onclick="loadPage('item.html', this)" class="nav-link w-full text-left py-4 px-6 hover:bg-slate-800 hover:text-white transition"><i class="fas fa-box mr-3"></i> Item</button>
+            <button onclick="loadPage('itemtransaction.html', this)" class="nav-link w-full text-left py-4 px-6 hover:bg-slate-800 hover:text-white transition"><i class="fas fa-file-invoice mr-3"></i> Stock Profile</button>
+            <button onclick="loadPage('iteminout.html', this)" class="nav-link w-full text-left py-4 px-6 hover:bg-slate-800 hover:text-white transition"><i class="fas fa-exchange-alt mr-3"></i> Inventory Log</button>
+            
+            <button onclick="loadPage('inoutReport.html', this)" class="nav-link w-full text-left py-4 px-6 hover:bg-slate-800 hover:text-white transition">
+                <i class="fas fa-chart-pie mr-3"></i> Stock Transaction Report
+            </button>
+            <button onclick="loadPage('stockBalance.html', this)" class="nav-link w-full text-left py-4 px-6 hover:bg-slate-800 hover:text-white transition">
+                <i class="fas fa-cubes mr-3"></i> Available Stock
+            </button>
+        </nav>
+        
+        <div class="p-4 border-t border-slate-800 bg-slate-950 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold">D</div>
+            <div>
+                <p class="text-white font-semibold text-sm">Disha Nayak</p>
+                <p class="text-xs text-slate-500">Administrator</p>
+            </div>
+        </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col overflow-hidden">
+        <header class="bg-white shadow-sm py-4 px-8 flex justify-between items-center m-4 mb-0 rounded-2xl">
+            <div class="text-sm text-gray-700 font-semibold"><i class="fas fa-calendar-alt mr-2 text-blue-600"></i> <span id="datetime"></span></div>
+        </header>
+
+        <main class="flex-1 overflow-hidden p-4">
+            <div id="welcomeScreen" class="h-full flex flex-col items-center justify-center text-gray-600">
+                <i class="fas fa-chart-line text-7xl text-blue-300 mb-6"></i>
+                <h2 class="text-3xl font-bold text-gray-800">Welcome to Inventory Pro</h2>
+                <p>Select a module from the sidebar to manage your stock operations.</p>
+            </div>
+            <iframe id="mainFrame" class="w-full h-full border-none hidden"></iframe>
+        </main>
+    </div>
+
+    <script>
+        // Real-time Date & Time
+        function updateDateTime() {
+            document.getElementById('datetime').innerText = new Date().toLocaleString('en-IN');
+        }
+        setInterval(updateDateTime, 1000);
+        updateDateTime();
+
+        // Page Loader Logic
+        function loadPage(url, btn) {
+            document.getElementById('welcomeScreen').classList.add('hidden');
+            const frame = document.getElementById('mainFrame');
+            frame.classList.remove('hidden');
+            frame.src = url;
+            
+            // Sidebar active class toggle
+            document.querySelectorAll('.nav-link').forEach(b => b.classList.remove('nav-active'));
+            btn.classList.add('nav-active');
+        }
+    </script>
+</body>
+</html>
