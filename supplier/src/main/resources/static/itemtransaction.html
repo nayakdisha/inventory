@@ -5,16 +5,28 @@
     <title>Item Transaction</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) { window.location.href = 'login.html'; }
+        function authFetch(url, options = {}) {
+            return fetch(url, {
+                ...options,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token,
+                    ...(options.headers || {})
+                }
+            });
+        }
+    </script>
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
         .card { background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; }
     </style>
 </head>
 <body class="p-6">
-
     <div class="card max-w-xl mx-auto p-8">
         <h2 class="text-2xl font-bold text-slate-800 mb-6 border-b pb-4">Add Item Transaction</h2>
-
         <div class="space-y-5">
             <div>
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Item</label>
@@ -24,20 +36,17 @@
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Category</label>
                 <select id="catSelect" class="w-full border border-slate-300 p-3 rounded-lg"></select>
             </div>
-            
             <div>
                 <div class="flex justify-between items-center mb-1">
                     <label class="block text-xs font-bold text-slate-500 uppercase">Supplier</label>
-                    <button onclick="loadDropdowns()" class="text-blue-600 text-[10px] font-bold hover:underline uppercase">🔄 Refresh List</button>
+                    <button onclick="loadDropdowns()" class="text-blue-600 text-[10px] font-bold hover:underline uppercase">🔄 Refresh</button>
                 </div>
                 <select id="supSelect" class="w-full border border-slate-300 p-3 rounded-lg"></select>
             </div>
-
             <div>
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Quantity <span class="text-red-500">*</span></label>
                 <input type="number" id="qty" class="w-full border border-slate-300 p-3 rounded-lg" placeholder="Enter quantity">
             </div>
-
             <button onclick="saveTransaction()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition">
                 SAVE TRANSACTION
             </button>
@@ -50,57 +59,35 @@
         async function loadDropdowns() {
             try {
                 const [itemsRes, catsRes, supsRes] = await Promise.all([
-                    fetch(`${BASE_URL}/items`),
-                    fetch(`${BASE_URL}/categories`),
-                    fetch(`${BASE_URL}/suppliers`)
+                    authFetch(`${BASE_URL}/items`),
+                    authFetch(`${BASE_URL}/categories`),
+                    authFetch(`${BASE_URL}/suppliers`)
                 ]);
-
                 const items = await itemsRes.json();
                 const cats = await catsRes.json();
                 const sups = await supsRes.json();
 
-                // Items - Added data-cat-id for auto-selection
-                document.getElementById('itemSelect').innerHTML = `<option value="">Select Item</option>` + 
+                document.getElementById('itemSelect').innerHTML = `<option value="">Select Item</option>` +
                     items.map(i => `<option value="${i.id}" data-cat-id="${i.category?.c_id || ''}">${i.name}</option>`).join('');
-                
-                // Categories
                 document.getElementById('catSelect').innerHTML = cats.map(c => `<option value="${c.c_id}">${c.catName}</option>`).join('');
-                
-                // Suppliers
                 const activeSups = sups.filter(s => s.isActive === 1);
                 document.getElementById('supSelect').innerHTML = activeSups.map(s => `<option value="${s.s_id}">${s.s_name}</option>`).join('');
-                
-            } catch (err) { 
+            } catch (err) {
                 console.error(err);
-                alert("Data load karne mein error aaya!"); 
+                alert("Data load karne mein error aaya!");
             }
         }
 
-        // Auto-select Category logic
         document.getElementById('itemSelect').addEventListener('change', function() {
-            const selectedOption = this.options[this.selectedIndex];
-            const catId = selectedOption.getAttribute('data-cat-id');
-            if (catId) {
-                document.getElementById('catSelect').value = catId;
-            }
+            const catId = this.options[this.selectedIndex].getAttribute('data-cat-id');
+            if (catId) document.getElementById('catSelect').value = catId;
         });
 
         async function saveTransaction() {
             const qtyInput = document.getElementById('qty');
-            const qtyValue = parseFloat(qtyInput.value); // float ka use karein badi numbers ke liye
-
-            // Java 'int' ki max value se zyada check karein
-            if (qtyValue > 2147483647) {
-                alert("Error: Quantity bahut badi hai! Maximum 2,147,483,647 tak hi accept ki ja sakti hai.");
-                qtyInput.focus();
-                return;
-            }
-
-            if (!qtyInput.value || qtyInput.value.trim() === "") {
-                alert("Please enter qty");
-                qtyInput.focus();
-                return;
-            }
+            const qtyValue = parseFloat(qtyInput.value);
+            if (qtyValue > 2147483647) { alert("Quantity too large!"); return; }
+            if (!qtyInput.value) { alert("Please enter qty"); return; }
 
             const data = {
                 qty: parseInt(qtyInput.value),
@@ -110,25 +97,18 @@
             };
 
             try {
-                const response = await fetch(`${BASE_URL}/itemtransaction`, {
+                const response = await authFetch(`${BASE_URL}/itemtransaction`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(data)
                 });
-
-                if (!response.ok) {
-                    const errorText = await response.text();
-                    throw new Error(errorText);
-                }
-                
+                if (!response.ok) throw new Error(await response.text());
                 alert("Saved Successfully!");
-                qtyInput.value = ""; 
+                qtyInput.value = "";
             } catch (error) {
                 alert("Error: " + error.message);
             }
         }
 
-        // Initial Load
         loadDropdowns();
     </script>
 </body>

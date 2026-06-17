@@ -3,20 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) { window.location.href = 'login.html'; }
+        function authFetch(url, options = {}) {
+            return fetch(url, {
+                ...options,
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }
+            });
+        }
+    </script>
 </head>
 <body class="bg-gray-100 p-8">
     <div class="max-w-5xl mx-auto bg-white p-6 rounded-2xl shadow-sm border">
         <div class="flex justify-between items-center mb-6">
             <h3 class="text-xl font-bold text-slate-800">Available Stock Report</h3>
             <div class="flex gap-2">
-                <button onclick="exportToExcel()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-lg transition">
-                    EXCEL
-                </button>
-                <input type="text" id="searchInput" placeholder="Search by item name..." 
-                       class="border border-gray-300 rounded-lg px-4 py-2 w-64 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button onclick="exportToExcel()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-lg transition">EXCEL</button>
+                <input type="text" id="searchInput" placeholder="Search by item name..." class="border border-gray-300 rounded-lg px-4 py-2 w-64 focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
         </div>
-
         <table class="w-full text-left" id="stockTable">
             <thead class="bg-slate-50 uppercase text-xs text-slate-500">
                 <tr>
@@ -31,48 +37,40 @@
     </div>
 
     <script>
+        const BASE_URL = 'http://localhost:8110';
         let allData = [];
 
         async function loadStock() {
             try {
-                const res = await fetch('http://localhost:8110/itemtransaction/all');
+                const res = await authFetch(`${BASE_URL}/itemtransaction/all`);
+                if (res.status === 401) { localStorage.clear(); window.location.href = 'login.html'; return; }
                 allData = await res.json();
                 renderTable(allData);
-            } catch (err) { console.error("Error:", err); }
+            } catch (err) { console.error(err); }
         }
 
         function renderTable(data) {
             const tbody = document.getElementById('stockTableBody');
             tbody.innerHTML = "";
             data.forEach((item, index) => {
-                tbody.innerHTML += `
-                    <tr class="border-b hover:bg-slate-50">
-                        <td class="p-3">${index + 1}</td>
-                        <td class="p-3 font-semibold text-slate-700">${item.item?.name || 'N/A'}</td>
-                        <td class="p-3 text-gray-600">${item.category?.catName || 'N/A'}</td>
-                        <td class="p-3 text-center font-bold text-blue-600">${item.qty}</td>
-                    </tr>
-                `;
+                tbody.innerHTML += `<tr class="border-b hover:bg-slate-50">
+                    <td class="p-3">${index + 1}</td>
+                    <td class="p-3 font-semibold text-slate-700">${item.item?.name || 'N/A'}</td>
+                    <td class="p-3 text-gray-600">${item.category?.catName || 'N/A'}</td>
+                    <td class="p-3 text-center font-bold text-blue-600">${item.qty}</td>
+                </tr>`;
             });
         }
 
-        // Excel Export Logic
         function exportToExcel() {
             const table = document.getElementById("stockTable");
-            let html = table.outerHTML;
-            let url = 'data:application/vnd.ms-excel,' + encodeURIComponent(html);
-            let link = document.createElement("a");
-            link.download = "Available_Stock_Report.xls";
-            link.href = url;
-            link.click();
+            let url = 'data:application/vnd.ms-excel,' + encodeURIComponent(table.outerHTML);
+            let link = document.createElement("a"); link.download = "Available_Stock.xls"; link.href = url; link.click();
         }
 
         document.getElementById('searchInput').addEventListener('input', function(e) {
             const searchTerm = e.target.value.toLowerCase();
-            const filteredData = allData.filter(item => 
-                item.item?.name?.toLowerCase().includes(searchTerm)
-            );
-            renderTable(filteredData);
+            renderTable(allData.filter(item => item.item?.name?.toLowerCase().includes(searchTerm)));
         });
 
         loadStock();

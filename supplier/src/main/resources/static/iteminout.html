@@ -12,7 +12,7 @@
             body * { visibility: hidden; }
             #cartSection, #cartSection * { visibility: visible; }
             #cartSection { position: absolute; left: 0; top: 0; width: 100%; }
-            .no-print, button { display: none !important; }
+            button { display: none !important; }
         }
     </style>
 </head>
@@ -20,44 +20,48 @@
 
 <div class="card max-w-4xl mx-auto p-8">
     <h2 class="text-2xl font-bold text-slate-800 mb-6 border-b pb-4">Inventory Movement</h2>
-    
-    <div id="inOutForm" class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
         <div>
             <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Transaction Type</label>
-            <select id="typeSelect" class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" onchange="toggleFields()">
+            <select id="typeSelect" class="w-full p-3 border border-slate-300 rounded-lg outline-none" onchange="toggleFields()">
                 <option value="In">Stock In</option>
                 <option value="Out">Stock Out</option>
             </select>
         </div>
         <div>
             <label id="labelDynamic" class="block text-xs font-bold text-slate-500 uppercase mb-1">Select Supplier</label>
-            <select id="dynamicSelect" class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></select>
+            <select id="dynamicSelect" class="w-full p-3 border border-slate-300 rounded-lg outline-none"></select>
         </div>
         <div>
             <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Select Item</label>
-            <select id="txnSelect" class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" onchange="updateStockDisplay()"></select>
+            <select id="txnSelect" class="w-full p-3 border border-slate-300 rounded-lg outline-none" onchange="updateStockDisplay()"></select>
             <div id="stockDisplay" class="mt-2 text-sm font-bold text-blue-600">Available: 0</div>
         </div>
         <div>
             <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Quantity</label>
-            <input type="number" id="qty" class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Enter quantity">
+            <input type="number" id="qty" class="w-full p-3 border border-slate-300 rounded-lg outline-none" placeholder="Enter quantity">
         </div>
     </div>
 
-    <button onclick="addToCart()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition">Add to Basket</button>
+    <button onclick="addToCart()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition">
+        Add to Basket
+    </button>
 
     <div id="cartSection" class="mt-8 hidden">
         <div class="flex justify-between items-center mb-4">
             <h3 class="text-lg font-bold text-slate-800">Transaction Basket</h3>
-            <button onclick="window.print()" class="bg-slate-600 text-white px-4 py-2 rounded-lg hover:bg-slate-700 transition">Print / PDF</button>
+            <button onclick="window.print()" class="bg-slate-600 text-white px-4 py-2 rounded-lg hover:bg-slate-700 transition">
+                Print / PDF
+            </button>
         </div>
         <table class="w-full text-left border-collapse border border-slate-200">
-            <thead class="bg-slate-50">
-                <tr id="tableHead"></tr>
-            </thead>
+            <thead class="bg-slate-50"><tr id="tableHead"></tr></thead>
             <tbody id="cartTableBody" class="divide-y divide-slate-100"></tbody>
         </table>
-        <button onclick="confirmAll()" class="w-full mt-6 bg-green-600 text-white font-bold py-3 rounded-lg hover:bg-green-700 transition">Confirm Transaction</button>
+        <button onclick="confirmAll()" class="w-full mt-6 bg-green-600 text-white font-bold py-3 rounded-lg hover:bg-green-700 transition">
+            Confirm Transaction
+        </button>
     </div>
 </div>
 
@@ -65,35 +69,87 @@
     const BASE_URL = 'http://localhost:8110';
     let masterData = [], cart = [];
 
+    // ✅ Token — URL se lo (index.html ne pass kiya), phir localStorage mein save karo
+    function getToken() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const urlToken = urlParams.get('token');
+        if (urlToken) {
+            localStorage.setItem('token', urlToken);
+            return urlToken;
+        }
+        return localStorage.getItem('token');
+    }
+
+    const _token = getToken();
+    if (!_token) { window.location.href = 'login.html'; }
+
+    // ✅ Har request mein token attach karo
+    function authFetch(url, options = {}) {
+        return fetch(url, {
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + getToken(),
+                ...(options.headers || {})
+            }
+        });
+    }
+
     async function init() {
-        const res = await fetch(`${BASE_URL}/itemtransaction/all`);
-        masterData = await res.json();
-        const select = document.getElementById('txnSelect');
-        select.innerHTML = '<option value="">Select Item</option>' + masterData.map(t => `<option value="${t.id}">${t.item?.name}</option>`).join('');
-        toggleFields();
+        try {
+            const res = await authFetch(`${BASE_URL}/itemtransaction/all`);
+            if (res.status === 401) {
+                localStorage.clear();
+                window.location.href = 'login.html';
+                return;
+            }
+            masterData = await res.json();
+            if (!Array.isArray(masterData)) {
+                console.error('masterData is not array:', masterData);
+                return;
+            }
+            const select = document.getElementById('txnSelect');
+            select.innerHTML = '<option value="">Select Item</option>' +
+                masterData.map(t => `<option value="${t.id}">${t.item?.name || 'Unknown'}</option>`).join('');
+            toggleFields();
+        } catch(err) {
+            console.error('Init error:', err);
+        }
     }
 
     async function toggleFields() {
         const type = document.getElementById('typeSelect').value;
         const label = document.getElementById('labelDynamic');
         const select = document.getElementById('dynamicSelect');
-        if (type === 'In') {
-            label.innerText = "Select Supplier";
-            const res = await fetch(`${BASE_URL}/suppliers`);
-            const data = await res.json();
-            select.innerHTML = data.filter(s => s.isActive === 1).map(s => `<option value="${s.s_id}">${s.s_name}</option>`).join('');
-        } else {
-            label.innerText = "Select Department";
-            const res = await fetch(`${BASE_URL}/departments`);
-            const data = await res.json();
-            select.innerHTML = data.map(d => `<option value="${d.d_id}">${d.name}</option>`).join('');
+        try {
+            if (type === 'In') {
+                label.innerText = "Select Supplier";
+                const res = await authFetch(`${BASE_URL}/suppliers`);
+                const data = await res.json();
+                if (!Array.isArray(data)) return;
+                select.innerHTML = data
+                    .filter(s => s.isActive === 1)
+                    .map(s => `<option value="${s.s_id}">${s.s_name}</option>`)
+                    .join('');
+            } else {
+                label.innerText = "Select Department";
+                const res = await authFetch(`${BASE_URL}/departments`);
+                const data = await res.json();
+                if (!Array.isArray(data)) return;
+                select.innerHTML = data
+                    .map(d => `<option value="${d.d_id}">${d.name}</option>`)
+                    .join('');
+            }
+        } catch(err) {
+            console.error('Toggle error:', err);
         }
     }
 
     function updateStockDisplay() {
         const id = document.getElementById('txnSelect').value;
         const record = masterData.find(t => t.id == id);
-        document.getElementById('stockDisplay').innerText = record ? `Available: ${record.qty}` : "Available: 0";
+        document.getElementById('stockDisplay').innerText =
+            record ? `Available: ${record.qty}` : "Available: 0";
     }
 
     function addToCart() {
@@ -101,15 +157,21 @@
         const itemId = document.getElementById('txnSelect').value;
         const qty = parseInt(document.getElementById('qty').value);
         const record = masterData.find(t => t.id == itemId);
-        
-        if (!itemId || !qty || (type === 'Out' && (qty > (record?.qty || 0) || qty <= 0))) return alert("Invalid Qty/Stock!");
 
-        cart.push({ 
-            type, itemId, qty, 
+        if (!itemId) return alert("Please select an item!");
+        if (!qty || qty <= 0) return alert("Please enter valid quantity!");
+        if (type === 'Out' && qty > (record?.qty || 0)) return alert("Insufficient stock!");
+
+        cart.push({
+            type, itemId, qty,
             dynamicId: document.getElementById('dynamicSelect').value,
-            dynamicText: document.getElementById('dynamicSelect').options[document.getElementById('dynamicSelect').selectedIndex].text,
-            itemName: document.getElementById('txnSelect').options[document.getElementById('txnSelect').selectedIndex].text 
+            dynamicText: document.getElementById('dynamicSelect').options[
+                document.getElementById('dynamicSelect').selectedIndex].text,
+            itemName: document.getElementById('txnSelect').options[
+                document.getElementById('txnSelect').selectedIndex].text
         });
+
+        document.getElementById('qty').value = '';
         document.getElementById('cartSection').classList.remove('hidden');
         renderCart();
     }
@@ -120,32 +182,61 @@
             <th class="p-3 text-xs uppercase font-bold text-slate-500">S.No</th>
             <th class="p-3 text-xs uppercase font-bold text-slate-500">Item</th>
             <th class="p-3 text-xs uppercase font-bold text-slate-500">${isAllIn ? 'Supplier' : 'Department'}</th>
+            <th class="p-3 text-xs uppercase font-bold text-slate-500">Type</th>
             <th class="p-3 text-xs uppercase font-bold text-slate-500">Qty</th>
             <th class="p-3 text-xs uppercase font-bold text-slate-500">Action</th>`;
+
         document.getElementById('cartTableBody').innerHTML = cart.map((i, idx) => `
-            <tr>
-                <td class="p-3">${idx+1}</td>
+            <tr class="hover:bg-slate-50">
+                <td class="p-3">${idx + 1}</td>
                 <td class="p-3 font-medium text-slate-700">${i.itemName}</td>
                 <td class="p-3 text-slate-600">${i.dynamicText}</td>
+                <td class="p-3">
+                    <span class="px-2 py-1 rounded text-xs font-bold ${i.type === 'In' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
+                        ${i.type}
+                    </span>
+                </td>
                 <td class="p-3 font-bold text-blue-600">${i.qty}</td>
-                <td class="p-3"><button onclick="cart.splice(${idx},1); renderCart()" class="text-red-500 font-bold hover:underline">Remove</button></td>
+                <td class="p-3">
+                    <button onclick="removeFromCart(${idx})" class="text-red-500 font-bold hover:text-red-700">Remove</button>
+                </td>
             </tr>`).join('');
+
+        if (cart.length === 0) {
+            document.getElementById('cartSection').classList.add('hidden');
+        }
+    }
+
+    function removeFromCart(idx) {
+        cart.splice(idx, 1);
+        renderCart();
     }
 
     async function confirmAll() {
-        for(let i of cart) {
-            await fetch(`${BASE_URL}/iteminouts`, {
-                method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({
-                    type: i.type, qty: i.qty,
-                    itemTransaction: { id: parseInt(i.itemId) },
-                    supplier: i.type === 'In' ? { s_id: parseInt(i.dynamicId) } : null,
-                    department: i.type === 'Out' ? { d_id: parseInt(i.dynamicId) } : null
-                })
-            });
+        if (cart.length === 0) return alert("Cart empty hai!");
+        try {
+            for (let i of cart) {
+                const res = await authFetch(`${BASE_URL}/iteminouts`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        type: i.type,
+                        qty: i.qty,
+                        itemTransaction: { id: parseInt(i.itemId) },
+                        supplier: i.type === 'In' ? { s_id: parseInt(i.dynamicId) } : null,
+                        department: i.type === 'Out' ? { d_id: parseInt(i.dynamicId) } : null
+                    })
+                });
+                if (res.status === 401) { localStorage.clear(); window.location.href = 'login.html'; return; }
+                if (!res.ok) { alert('Error: ' + await res.text()); return; }
+            }
+            alert("✅ All transactions confirmed!");
+            cart = [];
+            location.reload();
+        } catch(err) {
+            alert('Error: ' + err.message);
         }
-        location.reload();
     }
+
     init();
 </script>
 </body>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Login | StockPro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body class="min-h-screen bg-slate-900 flex items-center justify-center">
+    <div class="bg-white rounded-2xl shadow-2xl p-10 w-full max-w-md">
+
+        <div class="text-center mb-8">
+            <i class="fas fa-warehouse text-blue-600 text-5xl"></i>
+            <h1 class="text-3xl font-bold text-slate-800 mt-3">StockPro</h1>
+            <p class="text-slate-500 text-sm mt-1">Inventory Management System</p>
+        </div>
+
+        <div class="mb-4">
+            <label class="block text-sm font-semibold text-slate-600 mb-1">Username</label>
+            <div class="relative">
+                <i class="fas fa-user absolute left-3 top-3 text-slate-400"></i>
+                <input type="text" id="username"
+                    class="w-full border border-slate-300 rounded-lg py-2.5 pl-10 pr-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Enter username"/>
+            </div>
+        </div>
+
+        <div class="mb-6">
+            <label class="block text-sm font-semibold text-slate-600 mb-1">Password</label>
+            <div class="relative">
+                <i class="fas fa-lock absolute left-3 top-3 text-slate-400"></i>
+                <input type="password" id="password"
+                    class="w-full border border-slate-300 rounded-lg py-2.5 pl-10 pr-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Enter password"/>
+                <i id="eyeIcon" class="fas fa-eye absolute right-3 top-3 text-slate-400 cursor-pointer"
+                    onclick="togglePass()"></i>
+            </div>
+        </div>
+
+        <div id="errorMsg" class="hidden bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg p-3 mb-4">
+            <i class="fas fa-exclamation-circle mr-2"></i>
+            <span id="errorText">Invalid username or password!</span>
+        </div>
+
+        <button onclick="login()"
+            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition mb-3">
+            <i class="fas fa-sign-in-alt mr-2"></i> Login
+        </button>
+
+        <div class="text-center mt-2">
+            <p class="text-sm text-slate-500">
+                Don't have an account?
+                <a href="register.html" class="text-blue-600 font-semibold hover:underline">
+                    Register here
+                </a>
+            </p>
+        </div>
+    </div>
+
+    <script>
+        const BASE_URL = 'http://localhost:8110';
+
+        // Already logged in → index pe bhejo
+        if (localStorage.getItem('token')) {
+            window.location.href = 'index.html';
+        }
+
+        function togglePass() {
+            const f = document.getElementById('password');
+            const icon = document.getElementById('eyeIcon');
+            f.type = f.type === 'password' ? 'text' : 'password';
+            icon.classList.toggle('fa-eye');
+            icon.classList.toggle('fa-eye-slash');
+        }
+
+        document.addEventListener('keypress', e => {
+            if (e.key === 'Enter') login();
+        });
+
+        async function login() {
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
+
+            if (!username || !password) {
+                showError('Please enter username and password!');
+                return;
+            }
+
+            try {
+                const response = await axios.post(`${BASE_URL}/api/login`, {
+                    username, password
+                });
+
+                const data = response.data;
+
+                // Token save karo
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('username', data.username);
+                localStorage.setItem('role', data.role);
+
+                // Dono ADMIN aur USER index.html pe jaayenge
+                window.location.href = 'index.html';
+
+            } catch (err) {
+                showError('Invalid username or password!');
+            }
+        }
+
+        function showError(msg) {
+            document.getElementById('errorText').innerText = msg;
+            document.getElementById('errorMsg').classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('errorMsg').classList.add('hidden');
+            }, 4000);
+        }
+    </script>
+</body>
+</html>

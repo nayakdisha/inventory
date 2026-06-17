@@ -7,12 +7,18 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+
+    <!-- Token setup -->
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) { window.location.href = 'login.html'; }
+    </script>
+
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
         .white-card { background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; padding: 24px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
         .form-control { border: 1px solid #cbd5e1; padding: 0.6rem; border-radius: 8px; width: 100%; transition: all 0.3s; }
         .form-control:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2); }
-        .form-control:invalid:not(:placeholder-shown) { border-color: #ef4444 !important; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2); }
     </style>
 </head>
 <body class="p-8">
@@ -28,7 +34,9 @@
         </div>
 
         <div class="mb-6">
-            <input type="text" id="searchInput" onkeyup="filterTable()" class="w-full border border-slate-300 p-3 rounded-lg outline-none focus:ring-2 focus:ring-blue-500" placeholder="🔍 Search by name...">
+            <input type="text" id="searchInput" onkeyup="filterTable()"
+                class="w-full border border-slate-300 p-3 rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="🔍 Search by name...">
         </div>
 
         <div class="overflow-x-auto">
@@ -47,6 +55,7 @@
     </div>
 </div>
 
+<!-- Modal -->
 <div id="supplierModal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center p-4 z-50">
     <div class="white-card max-w-lg w-full">
         <h4 class="text-xl font-bold text-slate-800 mb-6" id="formTitle">Add Supplier</h4>
@@ -84,124 +93,33 @@
     const API_URL = "http://localhost:8110/suppliers";
     let allSuppliersCache = [];
 
-    function toggleModal(show) { document.getElementById('supplierModal').classList.toggle('hidden', !show); if(!show) resetForm(); }
+    // Token helper
+    function getHeaders() {
+        return {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + localStorage.getItem('token')
+        };
+    }
+
+    function toggleModal(show) {
+        document.getElementById('supplierModal').classList.toggle('hidden', !show);
+        if (!show) resetForm();
+    }
 
     function fetchSuppliers() {
-        fetch(API_URL).then(res => res.json()).then(data => { allSuppliersCache = data; renderTable(data); });
+        fetch(API_URL, { headers: getHeaders() })
+            .then(res => {
+                if (res.status === 401) {
+                    localStorage.clear();
+                    window.location.href = 'login.html';
+                }
+                return res.json();
+            })
+            .then(data => { allSuppliersCache = data; renderTable(data); })
+            .catch(err => console.error('Error:', err));
     }
 
     function renderTable(data) {
-        const tbody = document.getElementById('supplierTableBody');
-        tbody.innerHTML = "";
-        data.forEach(sup => {
-            const isActive = (sup.isActive === 1);
-            tbody.innerHTML += `<tr>
-                <td class="p-4 font-medium text-slate-700 cursor-pointer hover:text-blue-600" onclick="populateForm(${sup.s_id})">${sup.s_name}</td>
-                <td class="p-4 text-slate-600">${sup.mobile_no}</td>
-                <td class="p-4 text-center"><span class="px-3 py-1 rounded-full text-xs font-bold ${isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">${isActive ? 'ACTIVE' : 'INACTIVE'}</span></td>
-                <td class="p-4 text-center"><button class="text-xl" onclick="toggleStatus(${sup.s_id})">${isActive ? "✅" : "❌"}</button></td>
-            </tr>`;
-        });
-    }
-
-    async function toggleStatus(id) {
-        // 1. Pehle cache se supplier dhoondein
-        const sup = allSuppliersCache.find(s => s.s_id === id);
-        if (!sup) return;
-
-        // 2. Naya status decide karein (agar 1 hai toh 0, agar 0 hai toh 1)
-        const newStatus = sup.isActive === 1 ? 0 : 1;
-
-        // 3. Data prepare karein (pura object wahi rahega, sirf isActive badlega)
-        const updatedData = { ...sup, isActive: newStatus };
-
-        // 4. API call karein
-        try {
-            const response = await fetch(`${API_URL}/update/${id}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(updatedData)
-            });
-
-            const result = await response.json();
-            
-            if (response.ok) {
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Updated!',
-                    text: `Supplier status changed to ${newStatus === 1 ? 'ACTIVE' : 'INACTIVE'}`,
-                    timer: 1500,
-                    showConfirmButton: false
-                });
-                fetchSuppliers(); // Table refresh karein
-            } else {
-                throw new Error(result.message);
-            }
-        } catch (error) {
-            Swal.fire({ icon: 'error', title: 'Error', text: error.message });
-        }
-    }
-
-    async function handleFormSubmit(e) {
-        e.preventDefault();
-        const s_id = document.getElementById('s_id').value;
-        const isUpdate = s_id !== ""; // Yeh check karega ki ID maujood hai ya nahi
-
-        const data = { 
-            s_name: document.getElementById('s_name').value, 
-            email: document.getElementById('email').value || null, 
-            address: document.getElementById('address').value, 
-            mobile_no: document.getElementById('mobile_no').value, 
-            gst_no: document.getElementById('gst_no').value, 
-            isActive: 1 
-        };
-        
-        const response = await fetch(isUpdate ? `${API_URL}/update/${s_id}` : API_URL, { 
-            method: 'POST', 
-            headers: {'Content-Type': 'application/json'}, 
-            body: JSON.stringify(data) 
-        });
-        
-        const result = await response.json();
-        
-        if (response.ok) {
-            // Yahan hum decide kar rahe hain ki kya message dikhana hai
-            const successMessage = isUpdate ? "Supplier updated successfully!" : "Supplier added successfully!";
-            
-            Swal.fire({ 
-                icon: 'success', 
-                title: 'Success', 
-                text: successMessage 
-            });
-            toggleModal(false);
-            fetchSuppliers();
-        } else {
-            // Agar error aaya toh backend se aaya hua error message dikhayein
-            Swal.fire({ 
-                icon: 'error', 
-                title: 'Error', 
-                text: result.message 
-            });
-        }
-    }    function populateForm(id) {
-        const s = allSuppliersCache.find(x => x.s_id === id);
-        document.getElementById('s_id').value = s.s_id; document.getElementById('s_name').value = s.s_name; document.getElementById('email').value = s.email || ''; document.getElementById('address').value = s.address; document.getElementById('mobile_no').value = s.mobile_no; document.getElementById('gst_no').value = s.gst_no || '';
-        document.getElementById('formTitle').innerText = "Edit Supplier"; document.getElementById('submitBtn').innerText = "UPDATE"; toggleModal(true);
-    }
-
-    function filterTable() {
-        const input = document.getElementById("searchInput").value.toLowerCase();
-        const rows = document.getElementById("supplierTableBody").getElementsByTagName("tr");
-        for (let i = 0; i < rows.length; i++) { rows[i].style.display = rows[i].cells[0].textContent.toLowerCase().includes(input) ? "" : "none"; }
-    }
-
-    function exportToExcel() {
-        const table = document.getElementById("supplierTable").cloneNode(true);
-        const rows = table.querySelectorAll("tr");
-        rows.forEach((row, index) => { if (index === 0) return; const statusCell = row.cells[2].textContent.trim(); row.cells[3].textContent = (statusCell === "ACTIVE") ? "True" : "False"; });
-        let url = 'data:application/vnd.ms-excel,' + encodeURIComponent(table.outerHTML);
-        let link = document.createElement("a"); link.download = "Suppliers.xls"; link.href = url; link.click();
-    }function renderTable(data) {
         const tbody = document.getElementById('supplierTableBody');
         tbody.innerHTML = "";
         data.forEach(sup => {
@@ -216,14 +134,13 @@
                 </td>
                 <td class="p-4">
                     <div class="flex items-center justify-center gap-3">
-                        <button onclick="toggleStatus(${sup.s_id})" title="Toggle Status" class="text-slate-500 hover:text-slate-800 transition">
-                            ${isActive ? 
-                                `<svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>` : 
+                        <button onclick="toggleStatus(${sup.s_id})" title="Toggle Status" class="transition hover:scale-110">
+                            ${isActive ?
+                                `<svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>` :
                                 `<svg class="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`
                             }
                         </button>
-                        
-                        <button onclick="populateForm(${sup.s_id})" title="Edit Supplier" class="text-blue-500 hover:text-blue-700 transition">
+                        <button onclick="populateForm(${sup.s_id})" title="Edit" class="text-blue-500 hover:text-blue-700 transition">
                             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                         </button>
                     </div>
@@ -231,8 +148,95 @@
             </tr>`;
         });
     }
-    
-    function resetForm() { document.getElementById('supplierForm').reset(); document.getElementById('s_id').value = ""; document.getElementById('submitBtn').innerText = "SAVE"; document.getElementById('formTitle').innerText = "Add Supplier"; }
+
+    async function toggleStatus(id) {
+        const sup = allSuppliersCache.find(s => s.s_id === id);
+        if (!sup) return;
+        const newStatus = sup.isActive === 1 ? 0 : 1;
+        const updatedData = { ...sup, isActive: newStatus };
+
+        try {
+            const response = await fetch(`${API_URL}/update/${id}`, {
+                method: 'POST',
+                headers: getHeaders(),
+                body: JSON.stringify(updatedData)
+            });
+            if (res.status === 401) { localStorage.clear(); window.location.href = 'login.html'; }
+            if (response.ok) {
+                Swal.fire({ icon: 'success', title: 'Updated!', text: `Status changed to ${newStatus === 1 ? 'ACTIVE' : 'INACTIVE'}`, timer: 1500, showConfirmButton: false });
+                fetchSuppliers();
+            }
+        } catch (error) {
+            Swal.fire({ icon: 'error', title: 'Error', text: error.message });
+        }
+    }
+
+    async function handleFormSubmit(e) {
+        e.preventDefault();
+        const s_id = document.getElementById('s_id').value;
+        const isUpdate = s_id !== "";
+        const data = {
+            s_name: document.getElementById('s_name').value,
+            email: document.getElementById('email').value || null,
+            address: document.getElementById('address').value,
+            mobile_no: document.getElementById('mobile_no').value,
+            gst_no: document.getElementById('gst_no').value,
+            isActive: 1
+        };
+
+        const response = await fetch(isUpdate ? `${API_URL}/update/${s_id}` : API_URL, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify(data)
+        });
+
+        if (response.ok) {
+            Swal.fire({ icon: 'success', title: 'Success', text: isUpdate ? "Supplier updated!" : "Supplier added!" });
+            toggleModal(false);
+            fetchSuppliers();
+        } else {
+            const result = await response.json();
+            Swal.fire({ icon: 'error', title: 'Error', text: result.message });
+        }
+    }
+
+    function populateForm(id) {
+        const s = allSuppliersCache.find(x => x.s_id === id);
+        document.getElementById('s_id').value = s.s_id;
+        document.getElementById('s_name').value = s.s_name;
+        document.getElementById('email').value = s.email || '';
+        document.getElementById('address').value = s.address;
+        document.getElementById('mobile_no').value = s.mobile_no;
+        document.getElementById('gst_no').value = s.gst_no || '';
+        document.getElementById('formTitle').innerText = "Edit Supplier";
+        document.getElementById('submitBtn').innerText = "UPDATE";
+        toggleModal(true);
+    }
+
+    function filterTable() {
+        const input = document.getElementById("searchInput").value.toLowerCase();
+        const rows = document.getElementById("supplierTableBody").getElementsByTagName("tr");
+        for (let i = 0; i < rows.length; i++) {
+            rows[i].style.display = rows[i].cells[0].textContent.toLowerCase().includes(input) ? "" : "none";
+        }
+    }
+
+    function exportToExcel() {
+        const table = document.getElementById("supplierTable").cloneNode(true);
+        let url = 'data:application/vnd.ms-excel,' + encodeURIComponent(table.outerHTML);
+        let link = document.createElement("a");
+        link.download = "Suppliers.xls";
+        link.href = url;
+        link.click();
+    }
+
+    function resetForm() {
+        document.getElementById('supplierForm').reset();
+        document.getElementById('s_id').value = "";
+        document.getElementById('submitBtn').innerText = "SAVE";
+        document.getElementById('formTitle').innerText = "Add Supplier";
+    }
+
     window.onload = fetchSuppliers;
 </script>
 </body>
